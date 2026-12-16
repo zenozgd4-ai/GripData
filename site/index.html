@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GripData: clean, synced tactile + video data for robot learning</title>
+<meta name="description" content="Open-source tool that turns a hand video and a cheap pressure-sensor log into a synced LeRobot v3.0 dataset with an open quality score. One command, runs locally.">
+<meta property="og:title" content="GripData">
+<meta property="og:description" content="Hand video + cheap tactile sensor log → synced LeRobot v3.0 dataset, quality-scored, in one command.">
+<meta property="og:type" content="website">
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --ink:#e7e9ee; --mute:#9aa1ad; --line:#2a2f3a; --accent:#f2a33a; --ok:#7ad19b }
+  * { box-sizing:border-box }
+  html { scroll-behavior:smooth }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif }
+  a { color:var(--accent) }
+  .wrap { max-width:1100px; margin:0 auto; padding:0 20px }
+  nav { display:flex; justify-content:space-between; align-items:center; padding:18px 0 }
+  nav .logo { font-weight:700; font-size:18px; letter-spacing:.01em; color:var(--ink); text-decoration:none }
+  nav .logo span { color:var(--accent) }
+  nav .links a { color:var(--mute); text-decoration:none; margin-left:20px; font-size:14px }
+  nav .links a:hover { color:var(--ink) }
+  .hero { padding:56px 0 40px }
+  .hero h1 { font-size:clamp(30px,5vw,50px); line-height:1.1; margin:0 0 18px; max-width:850px }
+  .hero h1 em { font-style:normal; color:var(--accent) }
+  .hero p.lead { font-size:19px; color:var(--mute); max-width:720px; margin:0 0 28px }
+  .cmds { display:grid; gap:10px; max-width:560px }
+  .cmd { display:flex; align-items:center; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 10px 10px 16px; font:15px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace }
+  .cmd code { flex:1; overflow-x:auto; white-space:nowrap }
+  .cmd code::before { content:"$ "; color:var(--mute) }
+  .cmd .note { color:var(--mute); font-family:system-ui; font-size:13px; margin:0 10px }
+  button, .btn { font:600 14px system-ui; border-radius:8px; border:1px solid var(--line); background:#222733; color:var(--ink); padding:8px 14px; cursor:pointer; text-decoration:none; display:inline-block }
+  button:hover, .btn:hover { border-color:var(--accent) }
+  .btn.primary, button.primary { background:var(--accent); color:#151515; border-color:var(--accent) }
+  .ctas { margin-top:22px; display:flex; gap:12px; flex-wrap:wrap }
+  .tags { margin-top:22px; display:flex; gap:8px; flex-wrap:wrap; color:var(--mute); font-size:13px }
+  .tags span { border:1px solid var(--line); border-radius:999px; padding:3px 10px }
+  section { padding:44px 0; border-top:1px solid var(--line) }
+  h2 { font-size:28px; margin:0 0 8px }
+  .sub { color:var(--mute); margin:0 0 22px; max-width:760px }
+  .frame { background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden }
+  .frame iframe { width:100%; border:0; display:block; background:var(--bg) }
+  #viewer { height:980px }
+  #report { height:560px; background:#fff }
+  .framebar { display:flex; justify-content:space-between; align-items:center; padding:8px 14px; border-bottom:1px solid var(--line); color:var(--mute); font-size:13px; gap:10px; flex-wrap:wrap }
+  .grid3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px }
+  .card h3 { margin:0 0 6px; font-size:17px }
+  .card p { margin:0; color:var(--mute); font-size:15px }
+  .card .n { color:var(--accent); font-weight:700; font-size:13px; letter-spacing:.06em }
+  .wl { background:linear-gradient(135deg,#1c1a15,#171a21); border:1px solid #3a3222; border-radius:14px; padding:30px }
+  .wl h2 { margin-bottom:10px }
+  .wl form { display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; max-width:560px }
+  .wl input[type=email] { flex:1; min-width:220px; font:16px system-ui; padding:11px 14px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink) }
+  .wl small { display:block; color:var(--mute); margin-top:10px }
+  #wl-msg { margin-top:12px; font-weight:600 }
+  .honest { color:var(--mute); font-size:14px; border-left:3px solid var(--accent); padding-left:12px; margin-top:22px; max-width:820px }
+  footer { padding:30px 0 50px; color:var(--mute); font-size:14px; border-top:1px solid var(--line) }
+  @media (max-width:820px) {
+    .grid3 { grid-template-columns:1fr }
+    #viewer { height:1500px }
+    .cmd .note { display:none }
+    nav .links a:not(.gh) { display:none }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="logo" href="#">Grip<span>Data</span></a>
+    <div class="links">
+      <a href="#demo">Live demo</a>
+      <a href="#how">How it works</a>
+      <a href="#waitlist">Waitlist</a>
+      <a class="gh" href="https://github.com/zenozgd4-ai/GripData">GitHub →</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <h1>Hand video + a cheap pressure sensor → <em>a clean, synced LeRobot dataset.</em> One command.</h1>
+    <p class="lead">GripData is an open-source refinery for manipulation and tactile data. It syncs your sensor log to your video (offset and clock drift), tags contacts and micro-slips, exports LeRobot v3.0, and scores the episode with an open quality score. Everything runs on your machine. Nothing is uploaded.</p>
+    <div class="cmds">
+      <div class="cmd"><code>pip install gripdata</code><button data-copy="pip install gripdata">Copy</button></div>
+      <div class="cmd"><code>gripdata demo</code><span class="note">synthetic sample, opens in your browser</span><button data-copy="gripdata demo">Copy</button></div>
+    </div>
+    <div class="ctas">
+      <a class="btn primary" href="#demo">Try the live demo</a>
+      <a class="btn" href="https://github.com/zenozgd4-ai/GripData">View on GitHub</a>
+    </div>
+    <div class="tags"><span>Apache-2.0</span><span>LeRobot v3.0 export</span><span>Python 3.10+</span><span>Runs offline</span></div>
+  </header>
+
+  <section id="demo">
+    <h2>Live demo: no install needed</h2>
+    <p class="sub">This is the exact viewer <code>gripdata demo</code> writes to disk: a 30 s synthetic recording with an unsynced 500 Hz 4×4 tactile pad. Play the video and watch the heatmap and force curve follow it. Click the curve or an event to seek.</p>
+    <div class="frame">
+      <div class="framebar"><span>viewer.html</span><a href="demo/viewer.html" target="_blank" rel="noopener">Open full screen ↗</a></div>
+      <iframe id="viewer" src="demo/viewer.html" title="GripData viewer: video synced with tactile heatmap" loading="lazy"></iframe>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>How it works</h2>
+    <p class="sub"><code>gripdata run hand.mp4 tactile.csv -o out --task "fold the towel"</code></p>
+    <div class="grid3">
+      <div class="card"><div class="n">01 · SYNC</div><h3>Offset and drift, automatically</h3><p>Cross-correlates video motion with force activity, then re-correlates in windows to estimate clock drift. Time column and unit are auto-detected from your CSV.</p></div>
+      <div class="card"><div class="n">02 · EXPORT</div><h3>LeRobot v3.0, verified</h3><p>Each channel is interpolated onto each frame and written as a LeRobot v3.0 dataset. Exports are checked by loading them with the official <code>lerobot</code> library.</p></div>
+      <div class="card"><div class="n">03 · SCORE</div><h3>Open Quality Score</h3><p>Frame completeness, sync accuracy, sensor coverage, tactile cleanliness and contact richness, weighted into one open, auditable 0–100 score.</p></div>
+    </div>
+    <p class="honest">Honest note on accuracy: auto-sync is limited by the camera frame rate. On the bundled sample (30 fps camera, 500 Hz sensor) the mapping is within about 5 ms across 30 s. For sub-millisecond alignment, record a sharp sync event such as a tap on the sensor in view of the camera.</p>
+  </section>
+
+  <section id="oqs">
+    <h2>The OQS report for this demo</h2>
+    <p class="sub">Every run writes <code>oqs_report.json</code> and this HTML report. The formula is open, so contributors and buyers can audit it.</p>
+    <div class="frame">
+      <div class="framebar"><span>oqs_report.html</span><a href="demo/oqs_report.html" target="_blank" rel="noopener">Open ↗</a></div>
+      <iframe id="report" src="demo/oqs_report.html" title="Open Quality Score report" loading="lazy"></iframe>
+    </div>
+  </section>
+
+  <section id="waitlist">
+    <div class="wl">
+      <h2>Did your episode score OQS 80 or higher?</h2>
+      <p class="sub" style="margin:0">Join the waitlist for the hosted version and for selling certified tactile datasets, with revenue shared with contributors. We'll email you when it opens. No spam.</p>
+      <form id="wl-form" method="POST">
+        <input type="email" name="email" required placeholder="you@lab.org" aria-label="Email address">
+        <input type="hidden" name="source" value="landing">
+        <button class="primary" type="submit">Join the waitlist</button>
+      </form>
+      <div id="wl-msg" role="status"></div>
+      <small>Not ready yet? <a href="https://github.com/zenozgd4-ai/GripData">Star or watch the repo</a> to follow releases.</small>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <div class="wrap">GripData · open source under Apache-2.0 · <a href="https://github.com/zenozgd4-ai/GripData">GitHub</a> · <a href="https://github.com/zenozgd4-ai/GripData/issues">Report an issue</a></div>
+</footer>
+
+<script>
+  // Waitlist endpoint. Create a free form on formspree.io and paste its endpoint here.
+  const WAITLIST_ENDPOINT = "https://formspree.io/f/YOUR_FORM_ID";
+
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; }
+    catch { b.textContent = 'Select & copy'; }
+    setTimeout(() => b.textContent = 'Copy', 1500);
+  }));
+
+  const form = document.getElementById('wl-form'), msg = document.getElementById('wl-msg');
+  const configured = !WAITLIST_ENDPOINT.includes('YOUR_FORM_ID');
+  form.action = WAITLIST_ENDPOINT;
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!configured) { msg.style.color = 'var(--mute)'; msg.textContent = 'The waitlist opens very soon. Meanwhile, watch the GitHub repo.'; return; }
+    msg.style.color = 'var(--mute)'; msg.textContent = 'Sending…';
+    try {
+      const r = await fetch(WAITLIST_ENDPOINT, { method:'POST', body:new FormData(form), headers:{ 'Accept':'application/json' } });
+      if (!r.ok) throw new Error(r.status);
+      form.reset(); msg.style.color = 'var(--ok)'; msg.textContent = "You're on the list. Thanks!";
+    } catch { msg.style.color = '#ff7a7a'; msg.textContent = 'Something went wrong. Please try again, or open an issue on GitHub.'; }
+  });
+</script>
+</body>
+</html>
