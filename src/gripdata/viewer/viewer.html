@@ -127,6 +127,9 @@ if ('requestVideoFrameCallback' in HTMLVideoElement.prototype){
 }
 addEventListener('resize', () => { sizeCurve(); render(v.currentTime); });
 sizeCurve(); render(0);
+// Deep link: viewer.html#t=12.5 opens at that time.
+function seekFromHash(){ const m = location.hash.match(/t=([\d.]+)/); if (m) v.currentTime = parseFloat(m[1]); }
+v.addEventListener('loadedmetadata', seekFromHash); addEventListener('hashchange', seekFromHash);
 </script>
 </body>
 </html>

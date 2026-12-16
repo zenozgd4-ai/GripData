@@ -1,9 +1,9 @@
-__pycache__/
 *.egg-info/
-.venv/
-venv/
-dist/
-build/
-grip_out/
-grip_demo/
 .pytest_cache/
+.venv/
+__pycache__/
+build/
+dist/
+grip_demo/
+grip_out/
+venv/

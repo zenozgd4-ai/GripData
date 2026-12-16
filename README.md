@@ -6,6 +6,10 @@ Turn a raw hand video and a cheap pressure-sensor log into a clean, synchronized
 [LeRobot v3.0](https://huggingface.co/docs/lerobot/lerobot-dataset-v3) episode, with a quality score
 and a local viewer, in one command. Everything runs on your machine. Nothing is uploaded.
 
+![gripdata demo: video synced with a live tactile heatmap, force curve and detected contact / micro-slip events](https://raw.githubusercontent.com/zenozgd4-ai/GripData/main/docs/demo.gif)
+
+*`gripdata demo` output: a synthetic 30 s recording with an unsynced 500 Hz 4x4 tactile pad. A real phone + FSR sample clip is coming.*
+
 ```bash
 pip install gripdata        # or, from source: pip install -e .
 gripdata demo               # synthetic sample -> synced heatmap in your browser
@@ -37,7 +41,7 @@ out/
   viewer.html
 ```
 
-Other commands: `gripdata view out/`, `gripdata score out/`.
+Other commands: `gripdata view out/`, `gripdata score out/`. Open the viewer at a given time with `viewer.html#t=12.5`.
 If you already know the offset (for example from a hardware trigger), pass `--offset 0.125` and, if needed, `--drift-ppm 300`.
 
 ## Compatibility
