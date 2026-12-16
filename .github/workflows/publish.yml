@@ -1,6 +1,6 @@
 # Publishes to PyPI when a GitHub Release is published.
-# Uses PyPI Trusted Publishing (OIDC): no API token is stored in the repo.
-# One-time setup on pypi.org: add a "pending publisher" for project `gripdata`
+# Distribution name on PyPI: gripdata-toolkit (import name and CLI stay `gripdata`). Uses PyPI Trusted Publishing (OIDC): no API token is stored in the repo.
+# One-time setup on pypi.org: add a "pending publisher" for project `gripdata-toolkit`
 #   owner: zenozgd4-ai, repository: GripData, workflow: publish.yml, environment: pypi
 name: publish
 on:
