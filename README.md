@@ -11,7 +11,7 @@ and a local viewer, in one command. Everything runs on your machine. Nothing is 
 *`gripdata demo` output: a synthetic 30 s recording with an unsynced 500 Hz 4x4 tactile pad. A real phone + FSR sample clip is coming.*
 
 ```bash
-pip install gripdata        # or, from source: pip install -e .
+pip install gripdata-toolkit   # imports as `gripdata`; from source: pip install -e .
 gripdata demo               # synthetic sample -> synced heatmap in your browser
 ```
 
