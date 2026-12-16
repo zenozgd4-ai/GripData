@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JazriData viewer</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --ink:#e7e9ee; --mute:#9aa1ad; --line:#2a2f3a; --accent:#f2a33a; }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif }
+  header { display:flex; align-items:center; gap:16px; padding:12px 20px; border-bottom:1px solid var(--line) }
+  header h1 { font-size:16px; margin:0; font-weight:600 }
+  .badge { padding:4px 10px; border-radius:999px; background:var(--panel); border:1px solid var(--line); color:var(--mute) }
+  .badge b { color:var(--ink) }
+  main { display:grid; grid-template-columns: minmax(0,3fr) minmax(260px,2fr); gap:16px; padding:16px 20px }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px }
+  .panel h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); margin:0 0 8px }
+  video { width:100%; border-radius:6px; background:#000; display:block }
+  #heat { width:100%; aspect-ratio:1; image-rendering:pixelated; border-radius:6px }
+  #curve { width:100%; height:200px; display:block; cursor:crosshair }
+  .full { grid-column:1 / -1 }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; color:var(--mute); margin-top:8px }
+  .ev { cursor:pointer; padding:2px 8px; border-radius:6px; border:1px solid var(--line); font-size:12px }
+  .ev.contact_onset { color:#7ad19b } .ev.contact_release { color:#9aa1ad } .ev.micro_slip { color:#ff7a7a }
+  #warn { color:#f2c14e; margin:0; padding-left:18px }
+  #readout { font-variant-numeric:tabular-nums }
+</style>
+</head>
+<body>
+<header>
+  <h1>JazriData</h1>
+  <span class="badge">OQS <b id="oqs"></b></span>
+  <span class="badge">offset <b id="off"></b></span>
+  <span class="badge">drift <b id="drift"></b></span>
+  <span class="badge">sync confidence <b id="conf"></b></span>
+</header>
+<main>
+  <section class="panel">
+    <h2>Video</h2>
+    <video id="v" src="__VIDEO_SRC__" controls muted playsinline></video>
+    <div class="row"><span id="readout"></span></div>
+  </section>
+  <section class="panel">
+    <h2>Tactile heatmap</h2>
+    <canvas id="heat"></canvas>
+    <div class="row"><span>low</span><canvas id="scale" width="160" height="10"></canvas><span>high</span></div>
+  </section>
+  <section class="panel full">
+    <h2>Total force (sensor rate) &middot; click to seek</h2>
+    <canvas id="curve"></canvas>
+    <div class="row" id="events"></div>
+    <ul id="warn"></ul>
+  </section>
+</main>
+<script>
+const D = /*__DATA__*/null;
+const v = document.getElementById('v');
+const heat = document.getElementById('heat'), hctx = heat.getContext('2d');
+const curve = document.getElementById('curve'), cctx = curve.getContext('2d');
+const [R, C] = D.grid;
+heat.width = C * 40; heat.height = R * 40;
+heat.style.aspectRatio = C + '/' + R;
+
+// Inferno-like colormap
+const STOPS = [[0,0,4],[40,11,84],[101,21,110],[159,42,99],[212,72,66],[245,125,21],[250,193,39],[252,255,164]];
+function cmap(x){ x=Math.max(0,Math.min(1,x)); const p=x*(STOPS.length-1), i=Math.floor(p), f=p-i;
+  const a=STOPS[i], b=STOPS[Math.min(i+1,STOPS.length-1)];
+  return `rgb(${a[0]+(b[0]-a[0])*f|0},${a[1]+(b[1]-a[1])*f|0},${a[2]+(b[2]-a[2])*f|0})`; }
+const sc = document.getElementById('scale').getContext('2d');
+for (let i=0;i<160;i++){ sc.fillStyle=cmap(i/159); sc.fillRect(i,0,1,10); }
+
+let vmax = 1e-9;
+for (const row of D.tactile) for (const x of row) if (x > vmax) vmax = x;
+const fmax = Math.max(...D.raw_force, 1e-9);
+const T = D.raw_t.length ? D.raw_t[D.raw_t.length-1] : D.force.length / D.fps;
+
+document.getElementById('oqs').textContent = `${D.oqs.score} (${D.oqs.grade})${D.oqs.eligible ? ' ✓ marketplace' : ''}`;
+document.getElementById('off').textContent = `${(D.sync.offset_s*1000).toFixed(1)} ms`;
+document.getElementById('drift').textContent = `${D.sync.drift_ppm.toFixed(0)} ppm`;
+document.getElementById('conf').textContent = D.sync.confidence.toFixed(2);
+document.getElementById('warn').innerHTML = D.warnings.map(w => `<li>${w.replace(/</g,'&lt;')}</li>`).join('');
+
+const evBox = document.getElementById('events');
+D.events.forEach(e => {
+  const s = document.createElement('span'); s.className = 'ev ' + e.kind;
+  s.textContent = `${e.kind.replace('_',' ')} @ ${e.t.toFixed(2)}s`;
+  s.onclick = () => { v.currentTime = Math.max(0, e.t - 0.3); };
+  evBox.appendChild(s);
+});
+
+function drawHeat(i){
+  const row = D.tactile[Math.max(0, Math.min(D.tactile.length-1, i))] || [];
+  const cw = heat.width / C, ch = heat.height / R;
+  for (let r=0;r<R;r++) for (let c=0;c<C;c++){
+    const x = row[r*C+c] || 0; hctx.fillStyle = cmap(x / vmax);
+    hctx.fillRect(c*cw, r*ch, cw-1, ch-1);
+  }
+}
+
+function sizeCurve(){ const dpr = devicePixelRatio || 1; curve.width = curve.clientWidth*dpr; curve.height = 200*dpr; cctx.setTransform(dpr,0,0,dpr,0,0); }
+function drawCurve(t){
+  const W = curve.clientWidth, H = 200; cctx.clearRect(0,0,W,H);
+  cctx.strokeStyle = '#2a2f3a'; cctx.beginPath(); cctx.moveTo(0,H-0.5); cctx.lineTo(W,H-0.5); cctx.stroke();
+  for (const e of D.events){ const x = e.t / T * W;
+    cctx.strokeStyle = e.kind==='micro_slip' ? '#ff7a7a' : e.kind==='contact_onset' ? '#7ad19b' : '#555c69';
+    cctx.beginPath(); cctx.moveTo(x,0); cctx.lineTo(x,H); cctx.stroke(); }
+  cctx.strokeStyle = '#6fb3ff'; cctx.lineWidth = 1.25; cctx.beginPath();
+  D.raw_t.forEach((tt,k) => { const x = tt / T * W, y = H - 6 - D.raw_force[k] / fmax * (H-12); k ? cctx.lineTo(x,y) : cctx.moveTo(x,y); });
+  cctx.stroke(); cctx.lineWidth = 1;
+  const px = t / T * W; cctx.strokeStyle = '#f2a33a'; cctx.beginPath(); cctx.moveTo(px,0); cctx.lineTo(px,H); cctx.stroke();
+}
+curve.addEventListener('click', ev => { const r = curve.getBoundingClientRect(); v.currentTime = (ev.clientX - r.left) / r.width * T; });
+
+const readout = document.getElementById('readout');
+function render(t){
+  const i = Math.round(t * D.fps);
+  drawHeat(i); drawCurve(t);
+  readout.textContent = `t = ${t.toFixed(3)} s · frame ${i} · force ${(D.force[i]||0).toFixed(2)}`;
+}
+// Frame-accurate updates where supported, otherwise animation frames.
+if ('requestVideoFrameCallback' in HTMLVideoElement.prototype){
+  const cb = (_, meta) => { render(meta.mediaTime); v.requestVideoFrameCallback(cb); };
+  v.requestVideoFrameCallback(cb);
+  v.addEventListener('seeked', () => render(v.currentTime));
+} else {
+  (function loop(){ render(v.currentTime); requestAnimationFrame(loop); })();
+}
+addEventListener('resize', () => { sizeCurve(); render(v.currentTime); });
+sizeCurve(); render(0);
+</script>
+</body>
+</html>

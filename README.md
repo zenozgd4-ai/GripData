@@ -1,0 +1,82 @@
+# JazriData
+
+**Open-core data refinery for robot manipulation and tactile data.**
+
+Turn a raw hand video and a cheap pressure-sensor log into a clean, synchronized
+[LeRobot v3.0](https://huggingface.co/docs/lerobot/lerobot-dataset-v3) episode, with a quality score
+and a local viewer, in one command. Everything runs on your machine. Nothing is uploaded.
+
+```bash
+pip install jazridata        # or, from source: pip install -e .
+jazridata demo               # synthetic sample -> synced heatmap in your browser
+```
+
+## The two-minute loop
+
+```bash
+jazridata run hand.mp4 tactile.csv -o out --task "fold the towel"
+```
+
+1. **Probe** the video (per-frame timestamps, motion energy).
+2. **Load** the sensor CSV. The time column (`timestamp`, `millis`, `time_us`, ...) and unit (s / ms / µs) are auto-detected. Every other numeric column is a taxel/channel. The heatmap grid is inferred (16 channels → 4×4) or set with `--grid 4x4`.
+3. **Sync**: estimate the clock offset by cross-correlating video motion with force activity, then estimate **clock drift** (ppm) from windowed re-correlation. Each channel is interpolated onto each video frame. Frames with no nearby sensor sample are flagged.
+4. **Tag events**: contact onset / release (hysteresis on total force) and micro-slip candidates (sharp force drops while in contact).
+5. **Export** a LeRobot v3.0 dataset (`meta/info.json`, `meta/stats.json`, `meta/tasks.parquet`, `meta/episodes/…`, `data/chunk-000/file-000.parquet`, `videos/observation.images.cam0/chunk-000/file-000.mp4`).
+6. **Score** the episode with the **Open Quality Score (OQS)** → `oqs_report.json` + `oqs_report.html`.
+7. **View**: a localhost page with the video, a live tactile heatmap, the force curve and clickable events.
+
+Output folder:
+
+```
+out/
+  dataset/            # LeRobot v3.0
+  oqs_report.json
+  oqs_report.html
+  sync.json           # offset, drift, confidence, per-window lags
+  events.json
+  viewer.html
+```
+
+Other commands: `jazridata view out/`, `jazridata score out/`.
+If you already know the offset (for example from a hardware trigger), pass `--offset 0.125` and, if needed, `--drift-ppm 300`.
+
+## Compatibility
+
+Exports are checked by loading them with the official `lerobot` library (v0.7.1, `LeRobotDataset(..., root=...)`), including video decoding.
+
+## Sync accuracy, honestly
+
+Auto-sync is limited by the camera frame rate and by how much shared motion there is. On the bundled
+synthetic sample (30 fps camera, 500 Hz sensor, 400 ppm drift) the recovered mapping is within about 5 ms
+across a 30 s clip. For sub-millisecond alignment, record a sharp sync event (a tap on the sensor in view
+of the camera, or an LED driven by the sensor MCU). A dedicated marker mode is on the roadmap.
+
+## Open Quality Score (OQS) v0.1
+
+| Component | Weight | What it measures |
+|---|---|---|
+| frame_completeness | 20% | decoded vs. expected frames (dropped-frame detection from timestamps) |
+| sync_accuracy | 25% | alignment confidence and distance from each frame to the nearest real sensor sample |
+| sensor_coverage | 15% | share of video frames covered by sensor data |
+| tactile_cleanliness | 25% | NaNs, saturation, stuck channels, frozen runs, non-physical spikes |
+| contact_richness | 15% | contact events per minute |
+
+Grades: A+ ≥ 95, A ≥ 85, B ≥ 75, C ≥ 60, D ≥ 45, otherwise F. `marketplace_eligible` is true when
+OQS ≥ 80 and sync_accuracy ≥ 0.7. The formula is open so contributors and buyers can audit it.
+
+## Python API
+
+```python
+from jazridata import run_pipeline
+res = run_pipeline("hand.mp4", "tactile.csv", "out", task="fold the towel")
+print(res["report"]["score"], res["sync"]["drift_ppm"])
+```
+
+## Status
+
+v0.1 is an MVP: one episode per run, one camera, CSV sensors. See the roadmap for ROS2 mcap / HDF5
+input, multi-camera, RLDS export, privacy blur, hand-pose extraction and batch mode.
+
+## License
+
+Apache-2.0

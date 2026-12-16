@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "jazridata"
+version = "0.1.0"
+description = "Open-core data refinery for robot manipulation and tactile data: sync cheap sensors with video, export to LeRobot v3.0, score quality (OQS)."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+authors = [{ name = "JazriData contributors" }]
+keywords = ["robotics", "lerobot", "tactile", "dataset", "imitation-learning", "synchronization"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Intended Audience :: Science/Research",
+]
+dependencies = [
+  "numpy>=1.24",
+  "pandas>=2.0",
+  "pyarrow>=14",
+  "av>=12",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+jazridata = "jazridata.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jazridata"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
