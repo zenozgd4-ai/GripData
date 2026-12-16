@@ -78,7 +78,8 @@ document.getElementById('oqs').textContent = `${D.oqs.score} (${D.oqs.grade})${D
 document.getElementById('off').textContent = `${(D.sync.offset_s*1000).toFixed(1)} ms`;
 document.getElementById('drift').textContent = `${D.sync.drift_ppm.toFixed(0)} ppm`;
 document.getElementById('conf').textContent = D.sync.confidence.toFixed(2);
-document.getElementById('warn').innerHTML = D.warnings.map(w => `<li>${w.replace(/</g,'&lt;')}</li>`).join('');
+const warnBox = document.getElementById('warn');
+D.warnings.forEach(w => { const li = document.createElement('li'); li.textContent = w; warnBox.appendChild(li); });
 
 const evBox = document.getElementById('events');
 D.events.forEach(e => {

@@ -68,7 +68,7 @@ def _score(args) -> int:
     if not p.exists():
         print(f"No oqs_report.json in {args.out}.", file=sys.stderr)
         return 1
-    print(json.dumps(json.loads(p.read_text()), indent=2))
+    print(json.dumps(json.loads(p.read_text(encoding="utf-8")), indent=2))
     return 0
 
 

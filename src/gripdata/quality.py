@@ -81,10 +81,14 @@ def tactile_cleanliness(sensor: SensorLog) -> tuple[float, dict]:
     same = np.all(np.diff(v, axis=0) == 0, axis=1) if n > 1 else np.zeros(0, bool)
     freeze_ratio = float(same.mean()) if len(same) else 0.0
     # spikes: robust z-score of first difference
-    d = np.diff(np.nan_to_num(v), axis=0)
-    med = np.median(d, axis=0)
-    mad = np.median(np.abs(d - med), axis=0) * 1.4826 + 1e-9
-    spike_ratio = float(np.mean(np.abs(d - med) / mad > 12)) if len(d) else 0.0
+    # NaNs stay NaN here (zero-filling would create artificial jumps); they are scored by nan_ratio.
+    d = np.diff(v, axis=0)
+    spike_ratio = 0.0
+    if len(d) and np.isfinite(d).any():
+        med = np.nanmedian(d, axis=0)
+        mad = np.nanmedian(np.abs(d - med), axis=0) * 1.4826 + 1e-9
+        z = np.abs(d - med) / mad
+        spike_ratio = float(np.mean(z[np.isfinite(z)] > 12))
     penalty = (
         2.0 * nan_ratio
         + 1.5 * max(0.0, sat_ratio - 0.01)
@@ -133,7 +137,7 @@ def compute_oqs(video: VideoInfo, sensor: SensorLog, sync: SyncResult, events: l
 def write_report(report: dict, out_dir: Path) -> tuple[Path, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     jp = out_dir / "oqs_report.json"
-    jp.write_text(json.dumps(report, indent=2))
+    jp.write_text(json.dumps(report, indent=2), encoding="utf-8")
     rows = "".join(
         f"<tr><td>{html.escape(k)}</td><td>{v['score']*100:.0f}</td><td>{v['weight']*100:.0f}%</td>"
         f"<td><code>{html.escape(json.dumps(v['details']))}</code></td></tr>"
@@ -149,6 +153,7 @@ def write_report(report: dict, out_dir: Path) -> tuple[Path, Path]:
 <div class="big">{report['score']} / 100 &middot; {report['grade']}</div>
 <p>Marketplace eligible: <b>{'yes' if report['marketplace_eligible'] else 'no'}</b></p>
 <table><tr><th>Component</th><th>Score</th><th>Weight</th><th>Details</th></tr>{rows}</table>
-<h3>Warnings</h3><ul>{warns}</ul>"""
+<h3>Warnings</h3><ul>{warns}</ul>""",
+        encoding="utf-8",
     )
     return jp, hp

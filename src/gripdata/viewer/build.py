@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 from importlib.resources import files
 from pathlib import Path
@@ -12,7 +13,10 @@ import numpy as np
 def build_viewer(out_dir: Path, video_rel: str, payload: dict) -> Path:
     template = files("gripdata.viewer").joinpath("viewer.html").read_text(encoding="utf-8")
     data = json.dumps(payload, separators=(",", ":"), allow_nan=False)
-    page = template.replace("__VIDEO_SRC__", video_rel).replace("/*__DATA__*/null", data)
+    # Safe inside <script>: no "</script>", "<!--" or HTML-significant characters can survive.
+    data = data.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    data = data.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    page = template.replace("__VIDEO_SRC__", html.escape(video_rel, quote=True)).replace("/*__DATA__*/null", data)
     p = Path(out_dir) / "viewer.html"
     p.write_text(page, encoding="utf-8")
     return p

@@ -44,7 +44,7 @@ def make_demo(out_dir: str | Path, duration: float = 30.0, fps: int = 30, sensor
     yy, xx = np.mgrid[0:H, 0:W]
     with av.open(str(vpath), "w") as c:
         st = c.add_stream("libx264" if _has("libx264") else "mpeg4", rate=fps)
-        st.width, st.height, st.pix_fmt = W, H, "yuv420p"
+        st.codec_context.width, st.codec_context.height, st.codec_context.pix_fmt = W, H, "yuv420p"
         n = int(duration * fps)
         tv = np.arange(n) / fps
         f, px, py = _press_profile(tv)

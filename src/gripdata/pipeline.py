@@ -82,8 +82,8 @@ def run_pipeline(
         "window_lags_s": sync.window_lags_s,
         "trimmed_frames": [first, first + n - 1],
     }
-    (out / "sync.json").write_text(json.dumps(sync_info, indent=2))
-    (out / "events.json").write_text(json.dumps(ev, indent=2))
+    (out / "sync.json").write_text(json.dumps(sync_info, indent=2), encoding="utf-8")
+    (out / "events.json").write_text(json.dumps(ev, indent=2), encoding="utf-8")
     payload = make_payload(ds["fps"], tactile, force, raw_t[keep], slog.total_force[keep], ev, slog.grid, slog.channels, report, sync_info)
     rel = Path(ds["video_file"]).relative_to(out).as_posix()
     vp = build_viewer(out, rel, payload)

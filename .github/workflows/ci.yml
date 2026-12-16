@@ -14,3 +14,22 @@ jobs:
       - run: pip install -e '.[dev]'
       - run: pytest -q
       - run: gripdata demo --no-view
+  wheel:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build && python -m build
+      - name: Install the wheel only and run the demo from outside the repo
+        shell: bash
+        run: |
+          python -m venv ../clean
+          if [ -f ../clean/Scripts/python.exe ]; then PY=../clean/Scripts/python.exe; else PY=../clean/bin/python; fi
+          $PY -m pip install dist/*.whl
+          cd .. && $PY -m gripdata.cli demo -o smoke --no-view
+          test -f smoke/refined/viewer.html

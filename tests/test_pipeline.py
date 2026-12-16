@@ -66,3 +66,63 @@ def test_sensor_units_autodetect(tmp_path):
     assert s.time_unit == "us"
     assert abs(s.rate_hz - 1000) < 1
     assert s.grid == (1, 2)
+
+
+@pytest.mark.parametrize(
+    "col,step,expected",
+    [
+        ("millis", 50, "ms"),  # 20 Hz logger in ms: must not be read as microseconds
+        ("t", 50, "ms"),  # same, unnamed: 20 Hz is plausible, 20 kHz is not
+        ("t", 1000, "us"),  # 1 kHz in microseconds
+        ("time_s", 1.0, "s"),  # 1 Hz in seconds, named
+        ("t", 0.002, "s"),  # 500 Hz in seconds
+        ("t", 2, "ms"),  # 500 Hz in ms
+        ("timestamp_ns", 2_000_000, "ns"),
+    ],
+)
+def test_time_unit_detection(tmp_path, col, step, expected):
+    t = 123456 + np.arange(400) * step
+    p = tmp_path / "s.csv"
+    pd.DataFrame({col: t, "a": np.random.rand(400)}).to_csv(p, index=False)
+    assert load_sensor_csv(p).time_unit == expected
+
+
+def test_viewer_payload_cannot_break_out_of_script(tmp_path):
+    from gripdata.viewer.build import build_viewer
+
+    evil = "</script><script>alert(1)</script>"
+    page = build_viewer(tmp_path, 'v.mp4" onerror="alert(1)', {"channels": [evil], "warnings": [evil]}).read_text(encoding="utf-8")
+    assert "<script>alert(1)" not in page
+    assert 'onerror="alert' not in page
+    assert page.count("</script>") == 1
+
+
+def test_range_requests(tmp_path):
+    import urllib.request
+
+    from gripdata.viewer.server import serve
+
+    (tmp_path / "f.bin").write_bytes(bytes(range(256)) * 4)
+    httpd, url = serve(tmp_path, page="f.bin", open_browser=False, block=False)
+    try:
+        def get(rng):
+            req = urllib.request.Request(url, headers={"Range": rng})
+            with urllib.request.urlopen(req) as r:
+                return r.status, r.read()
+
+        assert get("bytes=0-9") == (206, bytes(range(10)))
+        st, body = get("bytes=-5")
+        assert st == 206 and body == bytes(range(251, 256))
+        st, body = get("bytes=1020-")
+        assert st == 206 and len(body) == 4
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_unicode_task_roundtrip(tmp_path):
+    v, c = make_demo(tmp_path / "raw", duration=8.0)
+    res = run_pipeline(v, c, tmp_path / "out", task="طي المنشفة ✓", log=lambda *_: None)
+    tasks = pd.read_parquet(tmp_path / "out/dataset/meta/tasks.parquet")
+    assert "طي المنشفة ✓" in tasks.index
+    assert res["report"]["score"] >= 0

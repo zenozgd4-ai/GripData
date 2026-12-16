@@ -19,14 +19,26 @@ class RangeHandler(http.server.SimpleHTTPRequestHandler):
     def send_head(self):
         rng = self.headers.get("Range")
         path = self.translate_path(self.path)
+        root = os.path.realpath(self.directory)
+        try:
+            inside = os.path.commonpath([root, os.path.realpath(path)]) == root
+        except ValueError:  # different drives on Windows
+            inside = False
+        if not inside:
+            self.send_error(404)
+            return None
         if not rng or os.path.isdir(path) or not os.path.exists(path):
             return super().send_head()
-        m = re.match(r"bytes=(\d*)-(\d*)", rng)
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", rng.strip())
+        if not m or (m.group(1) == "" and m.group(2) == ""):
+            return super().send_head()
         size = os.path.getsize(path)
-        start = int(m.group(1)) if m and m.group(1) else 0
-        end = int(m.group(2)) if m and m.group(2) else size - 1
-        end = min(end, size - 1)
-        if start > end:
+        if m.group(1) == "":  # suffix range: last N bytes
+            start, end = max(0, size - int(m.group(2))), size - 1
+        else:
+            start = int(m.group(1))
+            end = min(int(m.group(2)) if m.group(2) else size - 1, size - 1)
+        if start > end or start >= size:
             self.send_error(416)
             return None
         f = open(path, "rb")

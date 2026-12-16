@@ -23,6 +23,12 @@ dependencies = [
   "av>=12",
 ]
 
+[project.urls]
+Homepage = "https://github.com/zenozgd4-ai/GripData"
+Repository = "https://github.com/zenozgd4-ai/GripData"
+Issues = "https://github.com/zenozgd4-ai/GripData/issues"
+Changelog = "https://github.com/zenozgd4-ai/GripData/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 

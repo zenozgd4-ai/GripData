@@ -106,6 +106,7 @@ def estimate_alignment(
     sensor: SensorLog,
     max_offset_s: float = 10.0,
     n_windows: int = 6,
+    max_drift_ppm: float = 2000.0,
 ) -> SyncResult:
     """Estimate offset by cross-correlating video motion energy with sensor force activity,
     then estimate drift by re-correlating in windows and fitting lag(t) linearly."""
@@ -132,26 +133,36 @@ def estimate_alignment(
                 continue
             seg_v = va[idx]
             # sensor activity shifted by the global lag, then local search
-            seg_s_full = sa
-            l_local, c_local, p_local = _xcorr_lag_window(seg_v, seg_s_full, idx[0], lag, fine)
+            l_local, c_local, p_local = _xcorr_lag_window(seg_v, sa, idx[0], lag, fine)
             if c_local > 0.3 and p_local > 1.5:
                 centers.append((w0 + w1) / 2)
                 lags.append(l_local / GRID_HZ)
         res.window_lags_s = [float(x) for x in lags]
-        if len(lags) >= 2:
+        if len(lags) >= 3:
             # lag(t_v) = t_v - t_s = t_v - (t_v - b)/a  ~=  (1 - 1/a) t_v + b/a
-            k, b0 = np.polyfit(centers, lags, 1)
-            scale = 1.0 / (1.0 - k) if abs(k) < 0.01 else 1.0
-            res.scale = float(scale)
-            res.offset_s = float(b0 * scale)
-            res.method = "xcorr+drift"
+            # Theil-Sen: median of pairwise slopes, robust to one bad window.
+            c, l = np.asarray(centers), np.asarray(lags)
+            slopes = [(l[j] - l[i]) / (c[j] - c[i]) for i in range(len(c)) for j in range(i + 1, len(c)) if c[j] != c[i]]
+            k = float(np.median(slopes))
+            b0 = float(np.median(l - k * c))
+            scale = 1.0 / (1.0 - k)
+            ppm = (scale - 1.0) * 1e6
+            if abs(ppm) <= max_drift_ppm:
+                res.scale = float(scale)
+                res.offset_s = float(b0 * scale)
+                res.method = "xcorr+drift"
+            else:
+                res.warnings.append(
+                    f"Estimated clock drift {ppm:.0f} ppm is implausible (limit {max_drift_ppm:.0f}); not applied. "
+                    "Pass --drift-ppm if your sensor clock really is that far off."
+                )
     if res.confidence < 0.15:
         res.warnings.append(
             "Low sync confidence: little shared activity between video motion and sensor force. "
             "Tip: tap the sensor sharply in view of the camera at the start of each recording, or pass --offset."
         )
     if abs(res.drift_ppm) > 1000:
-        res.warnings.append(f"Large clock drift estimated ({res.drift_ppm:.0f} ppm). Check sensor timestamps.")
+        res.warnings.append(f"Large clock drift applied ({res.drift_ppm:.0f} ppm). Check sensor timestamps.")
     return res
 
 

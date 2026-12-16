@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-TIME_HINTS = ("timestamp", "time", "t", "ts", "millis", "ms", "micros", "us", "time_ms", "time_us", "time_s")
+TIME_HINTS = ("timestamp", "time", "t", "ts", "millis", "ms", "micros", "us", "time_ms", "time_us", "time_s", "timestamp_ns", "time_ns")
 
 
 @dataclass
@@ -50,6 +50,42 @@ def _pick_time_column(df: pd.DataFrame) -> str:
     raise ValueError("Could not find a time column. Name it 'timestamp' or pass --time-col.")
 
 
+SCALES = {"s": 1.0, "ms": 1e-3, "us": 1e-6, "ns": 1e-9}
+
+
+def unit_from_name(name: str) -> str | None:
+    """Unit from the column name, e.g. time_us, micros, millis, t_ms, timestamp_ns, time_s."""
+    n = name.lower().strip()
+    if re.search(r"(^|[_\W])(ns|nanos?)([_\W]|$)|nanosec", n):
+        return "ns"
+    if re.search(r"(^|[_\W])(us|µs|micros?)([_\W]|$)|microsec", n):
+        return "us"
+    if re.search(r"(^|[_\W])(ms|millis?)([_\W]|$)|millisec", n):
+        return "ms"
+    if re.search(r"(^|[_\W])(s|sec|secs|seconds?)([_\W]|$)", n):
+        return "s"
+    return None
+
+
+def unit_from_values(t: np.ndarray) -> str:
+    """Pick the unit whose implied sample rate is plausible for a tactile/pressure sensor.
+
+    Preferred range 10 Hz..5 kHz, then 1 Hz..20 kHz; candidates tried in the order s, ms, us, ns.
+    Ambiguous logs (e.g. a 1 Hz logger in seconds) should name the column or pass --time-unit.
+    """
+    dt = np.diff(t[np.isfinite(t)])
+    dt = dt[dt > 0]
+    if not len(dt):
+        return "s"
+    med = float(np.median(dt))
+    for lo, hi in ((10.0, 5000.0), (1.0, 20000.0)):
+        for u in ("s", "ms", "us", "ns"):
+            rate = 1.0 / (med * SCALES[u])
+            if lo <= rate <= hi:
+                return u
+    return "s"
+
+
 def _to_seconds(raw: pd.Series, unit: str | None) -> tuple[np.ndarray, str]:
     if not pd.api.types.is_numeric_dtype(raw):
         parsed = pd.to_datetime(raw, errors="coerce")
@@ -59,17 +95,8 @@ def _to_seconds(raw: pd.Series, unit: str | None) -> tuple[np.ndarray, str]:
         raw = pd.to_numeric(raw, errors="coerce")
     t = raw.to_numpy(dtype=np.float64)
     if unit is None:
-        dt = np.diff(t[np.isfinite(t)])
-        dt = dt[dt > 0]
-        med = float(np.median(dt)) if len(dt) else 1.0
-        # Cheap sensors log 50 Hz..10 kHz. Pick the unit that puts the median period in range.
-        if med >= 50:
-            unit = "us"
-        elif med >= 0.05 and float(np.nanmax(t) - np.nanmin(t)) > 1000:
-            unit = "ms"
-        else:
-            unit = "s"
-    scale = {"s": 1.0, "ms": 1e-3, "us": 1e-6, "ns": 1e-9}[unit]
+        unit = unit_from_name(str(raw.name)) or unit_from_values(t)
+    scale = SCALES[unit]
     t = t * scale
     return t - np.nanmin(t), unit
 

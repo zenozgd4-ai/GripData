@@ -13,6 +13,7 @@ Field names follow lerobot.datasets (DEFAULT_FEATURES, DatasetInfo, episode meta
 from __future__ import annotations
 
 import json
+import warnings
 from fractions import Fraction
 from pathlib import Path
 
@@ -32,6 +33,12 @@ def _pick_encoder() -> str:
     for name in ("libx264", "libsvtav1", "h264", "mpeg4"):
         try:
             av.codec.Codec(name, "w")
+            if name == "mpeg4":
+                warnings.warn(
+                    "No H.264/AV1 encoder in this PyAV build; falling back to MPEG-4 Part 2. "
+                    "The dataset is valid, but most browsers will not play this video in the viewer.",
+                    stacklevel=2,
+                )
             return name
         except Exception:
             continue
@@ -49,7 +56,8 @@ def transcode_segment(src: Path, dst: Path, first: int, last: int, fps: int) -> 
         w, h = ist.codec_context.width, ist.codec_context.height
         w2, h2 = w - (w % 2), h - (h % 2)
         ost = out.add_stream(codec, rate=fps)
-        ost.width, ost.height, ost.pix_fmt = w2, h2, "yuv420p"
+        cc = ost.codec_context
+        cc.width, cc.height, cc.pix_fmt = w2, h2, "yuv420p"
         if codec == "libx264":
             ost.codec_context.options = {"crf": "23", "preset": "veryfast", "g": str(2 * fps)}
         n_out = 0
@@ -69,6 +77,8 @@ def transcode_segment(src: Path, dst: Path, first: int, last: int, fps: int) -> 
             n_out += 1
         for pkt in ost.encode():
             out.mux(pkt)
+    if not samples or n_out == 0:
+        raise RuntimeError(f"No frames could be decoded from {src} in range [{first}, {last}].")
     img = np.stack(samples).astype(np.float64) / 255.0  # (n, 64, 64, 3)
     per_ch = img.reshape(-1, 3)
     stats = {
@@ -119,7 +129,16 @@ def write_lerobot_v3(
 ) -> dict:
     """Write a one-episode LeRobot v3.0 dataset. frame_values are already aligned to video frames."""
     out_root = Path(out_root)
+    # LeRobot stores an integer fps. Sensor values are already sampled at each frame's real time,
+    # so per-frame alignment stays exact; only the episode's time axis is rescaled (e.g. 29.97 -> 30
+    # stretches time by 0.1%). We record that so downstream users can undo it.
     ifps = int(round(fps))
+    if abs(fps - ifps) > 1e-3:
+        warnings.warn(
+            f"Video is {fps:.3f} fps; LeRobot needs an integer fps, exported as {ifps} fps "
+            f"(time axis scaled by {(ifps / fps - 1) * 1e6:+.0f} ppm; per-frame sensor alignment unaffected).",
+            stacklevel=2,
+        )
     vid = transcode_segment(video_path, out_root / VIDEO_PATH.format(video_key=video_key, chunk_index=0, file_index=0), first, last, ifps)
     n = vid["frames"]
     tactile = frame_values[first : first + n].astype(np.float32)
@@ -206,6 +225,8 @@ def write_lerobot_v3(
         "video_path": VIDEO_PATH,
         "features": feats,
     }
-    (meta / "info.json").write_text(json.dumps(info, indent=2))
-    (meta / "stats.json").write_text(json.dumps(stats, indent=2))
+    if abs(fps - ifps) > 1e-3:
+        info["source_video_fps"] = float(fps)
+    (meta / "info.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
+    (meta / "stats.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
     return {"root": str(out_root), "frames": n, "fps": ifps, "video_key": video_key, "video_file": str(out_root / VIDEO_PATH.format(video_key=video_key, chunk_index=0, file_index=0))}
