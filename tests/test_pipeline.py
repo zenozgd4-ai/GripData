@@ -31,7 +31,7 @@ def test_auto_sync_recovers_offset_within_10ms(demo_run):
 def test_lerobot_v3_layout(demo_run):
     out, res = demo_run
     root = out / "dataset"
-    info = json.loads((root / "meta/info.json").read_text())
+    info = json.loads((root / "meta/info.json").read_text(encoding="utf-8"))
     assert info["codebase_version"] == "v3.0"
     assert info["total_frames"] == res["dataset"]["frames"]
     for k in ("timestamp", "frame_index", "episode_index", "index", "task_index", "observation.tactile"):
@@ -49,12 +49,12 @@ def test_lerobot_v3_layout(demo_run):
 
 def test_oqs_and_events(demo_run):
     out, res = demo_run
-    rep = json.loads((out / "oqs_report.json").read_text())
+    rep = json.loads((out / "oqs_report.json").read_text(encoding="utf-8"))
     assert 0 <= rep["score"] <= 100
     kinds = [e["kind"] for e in res["events"]]
     assert kinds.count("contact_onset") >= 5
     assert "micro_slip" in kinds
-    assert (out / "viewer.html").read_text().count("__VIDEO_SRC__") == 0
+    assert (out / "viewer.html").read_text(encoding="utf-8").count("__VIDEO_SRC__") == 0
 
 
 def test_sensor_units_autodetect(tmp_path):

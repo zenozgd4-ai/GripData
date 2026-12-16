@@ -145,7 +145,7 @@ def estimate_alignment(
             slopes = [(l[j] - l[i]) / (c[j] - c[i]) for i in range(len(c)) for j in range(i + 1, len(c)) if c[j] != c[i]]
             k = float(np.median(slopes))
             b0 = float(np.median(l - k * c))
-            scale = 1.0 / (1.0 - k)
+            scale = 1.0 / (1.0 - k) if abs(1.0 - k) > 1e-9 else float("inf")
             ppm = (scale - 1.0) * 1e6
             if abs(ppm) <= max_drift_ppm:
                 res.scale = float(scale)

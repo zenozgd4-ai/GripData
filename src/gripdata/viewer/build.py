@@ -16,7 +16,8 @@ def build_viewer(out_dir: Path, video_rel: str, payload: dict) -> Path:
     # Safe inside <script>: no "</script>", "<!--" or HTML-significant characters can survive.
     data = data.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     data = data.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
-    page = template.replace("__VIDEO_SRC__", html.escape(video_rel, quote=True)).replace("/*__DATA__*/null", data)
+    # Substitute data first so a placeholder-looking video path can never be re-expanded.
+    page = template.replace("/*__DATA__*/null", data, 1).replace("__VIDEO_SRC__", html.escape(video_rel, quote=True), 1)
     p = Path(out_dir) / "viewer.html"
     p.write_text(page, encoding="utf-8")
     return p
