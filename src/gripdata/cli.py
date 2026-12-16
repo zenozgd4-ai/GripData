@@ -1,9 +1,9 @@
-"""jazridata command line.
+"""gripdata command line.
 
-  jazridata demo                       # synthetic sample -> synced viewer in the browser
-  jazridata run VIDEO SENSOR.csv -o out --task "fold the towel"
-  jazridata view out/                  # re-open the local viewer
-  jazridata score out/                 # print the OQS report
+  gripdata demo                       # synthetic sample -> synced viewer in the browser
+  gripdata run VIDEO SENSOR.csv -o out --task "fold the towel"
+  gripdata view out/                  # re-open the local viewer
+  gripdata score out/                 # print the OQS report
 """
 
 from __future__ import annotations
@@ -57,7 +57,7 @@ def _view(args) -> int:
 
     d = Path(args.out)
     if not (d / "viewer.html").exists():
-        print(f"No viewer.html in {d}. Run `jazridata run` first.", file=sys.stderr)
+        print(f"No viewer.html in {d}. Run `gripdata run` first.", file=sys.stderr)
         return 1
     serve(d, open_browser=not args.no_browser, port=args.port)
     return 0
@@ -73,14 +73,14 @@ def _score(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="jazridata", description="Open-core refinery for robot manipulation & tactile data.")
-    ap.add_argument("--version", action="version", version=f"jazridata {__version__}")
+    ap = argparse.ArgumentParser(prog="gripdata", description="Open-core refinery for robot manipulation & tactile data.")
+    ap.add_argument("--version", action="version", version=f"gripdata {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     r = sub.add_parser("run", help="sync a video with a sensor CSV, export LeRobot v3.0, score, and view")
     r.add_argument("video")
     r.add_argument("sensor", help="CSV with a time column (s/ms/us auto-detected) and one column per taxel/channel")
-    r.add_argument("-o", "--out", default="jazri_out")
+    r.add_argument("-o", "--out", default="grip_out")
     r.add_argument("--task", default="manipulation", help="natural-language task description for LeRobot")
     r.add_argument("--offset", type=float, help="known offset in seconds (video_time = sensor_time + offset); skips auto-sync")
     r.add_argument("--drift-ppm", type=float, help="known sensor clock drift in ppm")
@@ -93,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     r.set_defaults(func=_run)
 
     d = sub.add_parser("demo", help="generate a synthetic recording and run the full pipeline")
-    d.add_argument("-o", "--out", default="jazri_demo")
+    d.add_argument("-o", "--out", default="grip_demo")
     d.add_argument("--no-view", action="store_true")
     d.add_argument("--no-browser", action="store_true")
     d.set_defaults(func=_demo)

@@ -1,4 +1,4 @@
-# JazriData
+# GripData
 
 **Open-core data refinery for robot manipulation and tactile data.**
 
@@ -7,14 +7,14 @@ Turn a raw hand video and a cheap pressure-sensor log into a clean, synchronized
 and a local viewer, in one command. Everything runs on your machine. Nothing is uploaded.
 
 ```bash
-pip install jazridata        # or, from source: pip install -e .
-jazridata demo               # synthetic sample -> synced heatmap in your browser
+pip install gripdata        # or, from source: pip install -e .
+gripdata demo               # synthetic sample -> synced heatmap in your browser
 ```
 
 ## The two-minute loop
 
 ```bash
-jazridata run hand.mp4 tactile.csv -o out --task "fold the towel"
+gripdata run hand.mp4 tactile.csv -o out --task "fold the towel"
 ```
 
 1. **Probe** the video (per-frame timestamps, motion energy).
@@ -37,7 +37,7 @@ out/
   viewer.html
 ```
 
-Other commands: `jazridata view out/`, `jazridata score out/`.
+Other commands: `gripdata view out/`, `gripdata score out/`.
 If you already know the offset (for example from a hardware trigger), pass `--offset 0.125` and, if needed, `--drift-ppm 300`.
 
 ## Compatibility
@@ -67,7 +67,7 @@ OQS ≥ 80 and sync_accuracy ≥ 0.7. The formula is open so contributors and bu
 ## Python API
 
 ```python
-from jazridata import run_pipeline
+from gripdata import run_pipeline
 res = run_pipeline("hand.mp4", "tactile.csv", "out", task="fold the towel")
 print(res["report"]["score"], res["sync"]["drift_ppm"])
 ```

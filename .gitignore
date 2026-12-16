@@ -4,6 +4,6 @@ __pycache__/
 venv/
 dist/
 build/
-jazri_out/
-jazri_demo/
+grip_out/
+grip_demo/
 .pytest_cache/

@@ -5,9 +5,9 @@ import pandas as pd
 import pyarrow.parquet as pq
 import pytest
 
-from jazridata.demo import TRUE_DRIFT_PPM, TRUE_OFFSET_S, make_demo
-from jazridata.pipeline import run_pipeline
-from jazridata.sensor import load_sensor_csv
+from gripdata.demo import TRUE_DRIFT_PPM, TRUE_OFFSET_S, make_demo
+from gripdata.pipeline import run_pipeline
+from gripdata.sensor import load_sensor_csv
 
 
 @pytest.fixture(scope="module")

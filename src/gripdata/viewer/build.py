@@ -10,7 +10,7 @@ import numpy as np
 
 
 def build_viewer(out_dir: Path, video_rel: str, payload: dict) -> Path:
-    template = files("jazridata.viewer").joinpath("viewer.html").read_text(encoding="utf-8")
+    template = files("gripdata.viewer").joinpath("viewer.html").read_text(encoding="utf-8")
     data = json.dumps(payload, separators=(",", ":"), allow_nan=False)
     page = template.replace("__VIDEO_SRC__", video_rel).replace("/*__DATA__*/null", data)
     p = Path(out_dir) / "viewer.html"
