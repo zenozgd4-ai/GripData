@@ -1,6 +1,12 @@
 # Changelog
 
-## v0.1.0 (unreleased draft)
+## v0.1.1 (unreleased)
+
+### Changed
+- Viewer is responsive on phones: single column under 700 px, larger tap targets for events, wrapping header.
+- README: Termux/Android install notes; note on drift-estimate noise for short clips.
+
+## v0.1.0 (2026-12-17)
 
 First public MVP of the GripData open core.
 
