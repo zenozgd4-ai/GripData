@@ -65,7 +65,9 @@ Exports are checked by loading them with the official `lerobot` library (v0.7.1,
 
 Auto-sync is limited by the camera frame rate and by how much shared motion there is. On the bundled
 synthetic sample (30 fps camera, 500 Hz sensor, 400 ppm drift) the recovered mapping is within about 5 ms
-across a 30 s clip. For sub-millisecond alignment, record a sharp sync event (a tap on the sensor in view
+across a 30 s clip. The drift figure itself is noisy on short clips (roughly ±200 ppm on 30 s, because a 5 ms timing
+error over 30 s is ~170 ppm); what matters is the alignment error, which stays at a few ms. Longer recordings pin drift down
+proportionally better. For sub-millisecond alignment, record a sharp sync event (a tap on the sensor in view
 of the camera, or an LED driven by the sensor MCU). A dedicated marker mode is on the roadmap.
 
 ## Open Quality Score (OQS) v0.1
