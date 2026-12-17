@@ -6,6 +6,8 @@ Turn a raw hand video and a cheap pressure-sensor log into a clean, synchronized
 [LeRobot v3.0](https://huggingface.co/docs/lerobot/lerobot-dataset-v3) episode, with a quality score
 and a local viewer, in one command. Everything runs on your machine. Nothing is uploaded.
 
+**[Website and live demo](https://zenozgd4-ai.github.io/GripData/)** · [PyPI](https://pypi.org/project/gripdata-toolkit/)
+
 ![gripdata demo: video synced with a live tactile heatmap, force curve and detected contact / micro-slip events](https://raw.githubusercontent.com/zenozgd4-ai/GripData/main/docs/demo.gif)
 
 *`gripdata demo` output: a synthetic 30 s recording with an unsynced 500 Hz 4x4 tactile pad. A real phone + FSR sample clip is coming.*

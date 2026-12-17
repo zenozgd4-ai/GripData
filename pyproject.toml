@@ -24,7 +24,7 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/zenozgd4-ai/GripData"
+Homepage = "https://zenozgd4-ai.github.io/GripData/"
 Repository = "https://github.com/zenozgd4-ai/GripData"
 Issues = "https://github.com/zenozgd4-ai/GripData/issues"
 Changelog = "https://github.com/zenozgd4-ai/GripData/blob/main/CHANGELOG.md"
