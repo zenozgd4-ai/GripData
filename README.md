@@ -15,6 +15,19 @@ pip install gripdata-toolkit   # imports as `gripdata`; from source: pip install
 gripdata demo               # synthetic sample -> synced heatmap in your browser
 ```
 
+### Android (Termux)
+
+There are no prebuilt Android wheels for `av` (PyAV) or `pyarrow`, so a plain `pip install` tries to compile them and fails
+with `No package 'libavformat' found`. Install the native pieces from Termux first, then GripData:
+
+```bash
+pkg install python python-numpy python-pandas python-pyarrow ffmpeg pkg-config clang
+pip install gripdata-toolkit   # builds PyAV against Termux's FFmpeg (takes a few minutes)
+gripdata demo --no-browser     # then open the printed http://127.0.0.1:... link in your phone browser
+```
+
+Android support is best-effort and not covered by CI. A laptop (Linux, macOS, Windows) is the supported setup.
+
 ## The two-minute loop
 
 ```bash
