@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.1 (unreleased)
+## v0.1.1 (2026-12-17)
 
 ### Changed
 - Viewer is responsive on phones: single column under 700 px, larger tap targets for events, wrapping header.
