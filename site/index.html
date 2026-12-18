@@ -8,6 +8,9 @@
 <meta property="og:title" content="GripData">
 <meta property="og:description" content="Hand video + cheap tactile sensor log → synced LeRobot v3.0 dataset, quality-scored, in one command.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://zenozgd4-ai.github.io/GripData/">
+<meta property="og:image" content="https://zenozgd4-ai.github.io/GripData/demo.gif">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root { --bg:#0f1115; --panel:#171a21; --ink:#e7e9ee; --mute:#9aa1ad; --line:#2a2f3a; --accent:#f2a33a; --ok:#7ad19b }
   * { box-sizing:border-box }
@@ -25,21 +28,25 @@
   .hero h1 em { font-style:normal; color:var(--accent) }
   .hero p.lead { font-size:19px; color:var(--mute); max-width:720px; margin:0 0 28px }
   .cmds { display:grid; gap:10px; max-width:560px }
-  .cmd { display:flex; align-items:center; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 10px 10px 16px; font:15px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace }
-  .cmd code { flex:1; overflow-x:auto; white-space:nowrap }
+  .cmd { display:flex; align-items:center; min-width:0; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 10px 10px 16px; font:15px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace }
+  .cmd code { flex:1; min-width:0; overflow-x:auto; white-space:nowrap }
   .cmd code::before { content:"$ "; color:var(--mute) }
   .cmd .note { color:var(--mute); font-family:system-ui; font-size:13px; margin:0 10px }
   button, .btn { font:600 14px system-ui; border-radius:8px; border:1px solid var(--line); background:#222733; color:var(--ink); padding:8px 14px; cursor:pointer; text-decoration:none; display:inline-block }
   button:hover, .btn:hover { border-color:var(--accent) }
   .btn.primary, button.primary { background:var(--accent); color:#151515; border-color:var(--accent) }
   .ctas { margin-top:22px; display:flex; gap:12px; flex-wrap:wrap }
-  .tags { margin-top:22px; display:flex; gap:8px; flex-wrap:wrap; color:var(--mute); font-size:13px }
-  .tags span { border:1px solid var(--line); border-radius:999px; padding:3px 10px }
+  .tags { margin-top:22px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; color:var(--mute); font-size:13px }
+  .tags > span, .tags > a { border:1px solid var(--line); border-radius:999px; padding:3px 10px; color:var(--mute); text-decoration:none }
+  .tags > a { display:inline-flex; align-items:center }
+  .tags > a:hover { border-color:var(--accent); color:var(--ink) }
+  .tags a img { display:block; height:18px }
+  .proof { margin:12px 0 0; color:var(--mute); font-size:14px }
   section { padding:44px 0; border-top:1px solid var(--line) }
   h2 { font-size:28px; margin:0 0 8px }
   .sub { color:var(--mute); margin:0 0 22px; max-width:760px }
-  .frame { background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden }
-  .frame iframe { width:100%; border:0; display:block; background:var(--bg) }
+  .frame { background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden; max-width:100% }
+  .frame iframe { width:100%; max-width:100%; border:0; display:block; background:var(--bg) }
   #viewer { height:980px }
   #report { height:560px; background:#fff }
   .framebar { display:flex; justify-content:space-between; align-items:center; padding:8px 14px; border-bottom:1px solid var(--line); color:var(--mute); font-size:13px; gap:10px; flex-wrap:wrap }
@@ -48,10 +55,12 @@
   .card h3 { margin:0 0 6px; font-size:17px }
   .card p { margin:0; color:var(--mute); font-size:15px }
   .card .n { color:var(--accent); font-weight:700; font-size:13px; letter-spacing:.06em }
+  .metric { margin:0 0 16px; padding:10px 14px; background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; font-size:14px; color:var(--ink) }
   .wl { background:linear-gradient(135deg,#1c1a15,#171a21); border:1px solid #3a3222; border-radius:14px; padding:30px }
   .wl h2 { margin-bottom:10px }
-  .wl form { display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; max-width:560px }
-  .wl input[type=email] { flex:1; min-width:220px; font:16px system-ui; padding:11px 14px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink) }
+  .wl form { display:flex; gap:10px; flex-wrap:nowrap; margin-top:18px; max-width:560px }
+  .wl input[type=email] { flex:1 1 220px; min-width:0; font:16px system-ui; padding:11px 14px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink) }
+  .wl button { white-space:nowrap }
   .wl small { display:block; color:var(--mute); margin-top:10px }
   #wl-msg { margin-top:12px; font-weight:600 }
   .honest { color:var(--mute); font-size:14px; border-left:3px solid var(--accent); padding-left:12px; margin-top:22px; max-width:820px }
@@ -60,7 +69,19 @@
     .grid3 { grid-template-columns:1fr }
     #viewer { height:1500px }
     .cmd .note { display:none }
-    nav .links a:not(.gh) { display:none }
+    nav .links a:not(.ext) { display:none }
+  }
+  @media (max-width:520px) {
+    .wrap { padding:0 16px }
+    nav { flex-wrap:wrap; gap:10px 16px }
+    nav .links a.ext { margin-left:0 }
+    nav .links { display:flex; gap:14px }
+    .hero { padding:36px 0 30px }
+    .wl { padding:22px 18px }
+    .wl form { flex-wrap:wrap }
+    .wl input[type=email] { flex-basis:100%; width:100% }
+    .wl button { width:100% }
+    .tags > a { display:inline-flex }
   }
 </style>
 </head>
@@ -72,7 +93,8 @@
       <a href="#demo">Live demo</a>
       <a href="#how">How it works</a>
       <a href="#waitlist">Waitlist</a>
-      <a class="gh" href="https://github.com/zenozgd4-ai/GripData">GitHub →</a>
+      <a class="ext" href="https://pypi.org/project/gripdata-toolkit/">PyPI →</a>
+      <a class="ext" href="https://github.com/zenozgd4-ai/GripData">GitHub →</a>
     </div>
   </nav>
 
@@ -87,7 +109,8 @@
       <a class="btn primary" href="#demo">Try the live demo</a>
       <a class="btn" href="https://github.com/zenozgd4-ai/GripData">View on GitHub</a>
     </div>
-    <div class="tags"><span>Apache-2.0</span><span>LeRobot v3.0 export</span><span>Python 3.10+</span><span>Runs offline</span></div>
+    <div class="tags"><span>Apache-2.0</span><span>LeRobot v3.0 export</span><span>Python 3.10+</span><span>Runs offline</span><a href="https://pypi.org/project/gripdata-toolkit/"><img src="https://img.shields.io/pypi/v/gripdata-toolkit?style=flat&label=PyPI&labelColor=2a2f3a&color=f2a33a" alt="PyPI version" height="18"></a></div>
+    <p class="proof">Tested on Linux, macOS, Windows — and Android via Termux (30s clip in 5.7s).</p>
   </header>
 
   <section id="demo">
@@ -113,9 +136,19 @@
   <section id="oqs">
     <h2>The OQS report for this demo</h2>
     <p class="sub">Every run writes <code>oqs_report.json</code> and this HTML report. The formula is open, so contributors and buyers can audit it.</p>
+    <p class="metric">Demo result: 97.4 / 100 (Grade A+) · 4.4 ms offset error · 17 detected events</p>
     <div class="frame">
       <div class="framebar"><span>oqs_report.html</span><a href="demo/oqs_report.html" target="_blank" rel="noopener">Open ↗</a></div>
       <iframe id="report" src="demo/oqs_report.html" title="Open Quality Score report" loading="lazy"></iframe>
+    </div>
+  </section>
+
+  <section id="roadmap">
+    <h2>v0.2 Roadmap</h2>
+    <div class="grid3">
+      <div class="card"><div class="n">01 · BATCH</div><h3>Batch processing</h3><p><code>gripdata batch</code> for 1,000+ episodes with parallel workers and unified LeRobot v3.0 export.</p></div>
+      <div class="card"><div class="n">02 · SYNC-MARKER</div><h3>Optional visual/audio sync-marker mode</h3><p>Sub-millisecond alignment when you record a sharp visual or audio sync event.</p></div>
+      <div class="card"><div class="n">03 · REPORTING</div><h3>Mobile viewer + quality summaries</h3><p>Improved mobile viewer layout and batch quality summary reporting.</p></div>
     </div>
   </section>
 
@@ -135,7 +168,7 @@
 </div>
 
 <footer>
-  <div class="wrap">GripData · open source under Apache-2.0 · <a href="https://github.com/zenozgd4-ai/GripData">GitHub</a> · <a href="https://github.com/zenozgd4-ai/GripData/issues">Report an issue</a></div>
+  <div class="wrap">GripData · open source under Apache-2.0 · <a href="https://github.com/zenozgd4-ai/GripData">GitHub</a> · <a href="https://pypi.org/project/gripdata-toolkit/">PyPI</a> · <a href="https://github.com/zenozgd4-ai/GripData/issues">Report an issue</a></div>
 </footer>
 
 <script>
