@@ -16,6 +16,7 @@ TIME_HINTS = ("timestamp", "time", "t", "ts", "millis", "ms", "micros", "us", "t
 class SensorLog:
     times: np.ndarray  # seconds, sensor clock, starting at 0
     values: np.ndarray  # (n_samples, n_channels) float64, NaN where missing
+    channel_valid_mask: np.ndarray  # (n_samples, n_channels) True where the original measurement is finite
     channels: list[str]
     time_column: str
     time_unit: str
@@ -31,7 +32,8 @@ class SensorLog:
 
     @property
     def total_force(self) -> np.ndarray:
-        return np.nansum(np.clip(self.values, 0, None), axis=1)
+        summed = np.nansum(np.clip(self.values, 0, None), axis=1)
+        return np.where(np.all(np.isnan(self.values), axis=1), np.nan, summed)
 
 
 def _pick_time_column(df: pd.DataFrame) -> str:
@@ -134,7 +136,16 @@ def load_sensor_csv(
     # drop exact duplicate timestamps (common with serial loggers), keep the last reading
     keep = np.r_[np.diff(t) > 0, True]
     t, vals = t[keep], vals[keep]
+    valid = np.isfinite(vals)
     g = grid or _infer_grid(len(channels))
     if g[0] * g[1] != len(channels):
         raise ValueError(f"Grid {g[0]}x{g[1]} does not match {len(channels)} channels.")
-    return SensorLog(times=t - t[0], values=vals, channels=list(channels), time_column=tcol, time_unit=unit, grid=g)
+    return SensorLog(
+        times=t - t[0],
+        values=vals,
+        channel_valid_mask=valid,
+        channels=list(channels),
+        time_column=tcol,
+        time_unit=unit,
+        grid=g,
+    )

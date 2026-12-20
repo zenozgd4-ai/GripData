@@ -62,9 +62,23 @@ def sync_accuracy(sensor: SensorLog, sync: SyncResult) -> tuple[float, dict]:
     }
 
 
-def sensor_coverage(sync: SyncResult) -> tuple[float, dict]:
-    cov = float(sync.frame_valid.mean()) if sync.frame_valid is not None else 0.0
-    return cov, {"video_frames_with_sensor_data": round(cov, 4)}
+def sensor_coverage(sensor: SensorLog, sync: SyncResult | None = None) -> tuple[float, dict]:
+    """Raw measurement coverage: fraction of (sample, channel) cells with a real measurement.
+
+    This counts original sensor measurements only — never interpolated values. Temporal
+    coverage (video frames within the sensor's time range) is reported separately because
+    ordinary resampling / trimming is not data loss.
+    """
+    mask = sensor.channel_valid_mask
+    raw_cov = float(mask.mean()) if mask.size else 0.0
+    per_channel = [round(float(mask[:, j].mean()), 4) for j in range(mask.shape[1])] if mask.size else []
+    details = {
+        "raw_measurement_coverage": round(raw_cov, 4),
+        "per_channel_coverage": per_channel,
+    }
+    if sync is not None and sync.frame_valid is not None:
+        details["video_frames_with_sensor_data"] = round(float(sync.frame_valid.mean()), 4)
+    return raw_cov, details
 
 
 def tactile_cleanliness(sensor: SensorLog) -> tuple[float, dict]:
@@ -117,11 +131,42 @@ def compute_oqs(video: VideoInfo, sensor: SensorLog, sync: SyncResult, events: l
     parts = {
         "frame_completeness": frame_completeness(video),
         "sync_accuracy": sync_accuracy(sensor, sync),
-        "sensor_coverage": sensor_coverage(sync),
+        "sensor_coverage": sensor_coverage(sensor, sync),
         "tactile_cleanliness": tactile_cleanliness(sensor),
         "contact_richness": contact_richness(events, video.duration),
     }
     total = 100.0 * sum(WEIGHTS[k] * parts[k][0] for k in WEIGHTS)
+
+    warnings = list(sync.warnings or [])
+    # Long-gap and repeated-dropout visibility, separate from ordinary resampling.
+    if sync.frame_gap_ms is not None and sync.gap_threshold_ms is not None and sync.frame_valid is not None:
+        valid_gaps = sync.frame_gap_ms[sync.frame_valid & np.isfinite(sync.frame_gap_ms)]
+        if len(valid_gaps):
+            longest_gap = float(np.max(valid_gaps))
+            parts["sensor_coverage"][1]["longest_gap_ms"] = round(longest_gap, 2)
+            parts["sensor_coverage"][1]["gap_threshold_ms"] = round(float(sync.gap_threshold_ms), 2)
+            long_gap_frames = int(np.sum(sync.frame_valid & (sync.frame_gap_ms > sync.gap_threshold_ms)))
+            parts["sensor_coverage"][1]["long_gap_frames"] = long_gap_frames
+            if longest_gap > sync.gap_threshold_ms:
+                warnings.append(
+                    f"Longest unsupported gap {longest_gap:.1f} ms exceeds threshold "
+                    f"{sync.gap_threshold_ms:.1f} ms ({long_gap_frames} frames): "
+                    "interpolation was not performed across these intervals."
+                )
+            # Repeated dropouts: clusters of consecutive unsupported frames.
+            unsupported = sync.frame_valid & (sync.frame_gap_ms > sync.gap_threshold_ms)
+            if len(unsupported) and unsupported.any():
+                edges = np.diff(np.concatenate(([0], unsupported.astype(np.int8), [0])))
+                starts = np.where(edges == 1)[0]
+                ends = np.where(edges == -1)[0]
+                dropout_lengths = ends - starts
+                repeated = int(np.sum(dropout_lengths > 1))
+                parts["sensor_coverage"][1]["repeated_dropout_clusters"] = repeated
+                if repeated:
+                    warnings.append(
+                        f"{repeated} repeated dropout cluster(s) detected: coverage may be "
+                        "unreliable in those intervals."
+                    )
     return {
         "oqs_version": OQS_VERSION,
         "score": round(total, 1),
@@ -130,7 +175,7 @@ def compute_oqs(video: VideoInfo, sensor: SensorLog, sync: SyncResult, events: l
         "components": {
             k: {"score": round(parts[k][0], 4), "weight": WEIGHTS[k], "details": parts[k][1]} for k in WEIGHTS
         },
-        "warnings": list(sync.warnings),
+        "warnings": warnings,
     }
 
 

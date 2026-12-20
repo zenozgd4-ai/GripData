@@ -27,6 +27,8 @@ class SyncResult:
     frame_valid: np.ndarray | None = None  # bool per video frame
     frame_values: np.ndarray | None = None  # (n_frames, n_channels) interpolated sensor values
     frame_gap_ms: np.ndarray | None = None  # distance to nearest real sensor sample, per frame
+    frame_channel_valid_mask: np.ndarray | None = None  # (n_frames, n_channels) True where the value is backed by real samples within max_gap_ms
+    gap_threshold_ms: float | None = None  # gap threshold used to judge supported measurements
     warnings: list[str] = field(default_factory=list)
 
     @property
@@ -60,7 +62,7 @@ def _video_activity(video: VideoInfo, grid: np.ndarray) -> np.ndarray:
 
 
 def _sensor_activity(sensor: SensorLog, grid: np.ndarray) -> np.ndarray:
-    f = sensor.total_force
+    f = np.nan_to_num(sensor.total_force, nan=0.0, posinf=0.0, neginf=0.0)
     f = np.interp(grid, sensor.times, f)
     d = np.abs(np.gradient(f, 1.0 / GRID_HZ))
     return _smooth(d, int(GRID_HZ * 0.03))
@@ -186,25 +188,54 @@ def _xcorr_lag_window(seg_v: np.ndarray, sa: np.ndarray, start: int, center_lag:
 
 
 def resample_to_frames(video: VideoInfo, sensor: SensorLog, sync: SyncResult, max_gap_ms: float | None = None) -> SyncResult:
-    """Interpolate every sensor channel onto each video frame time (in sensor clock)."""
+    """Interpolate every sensor channel onto each video frame time (in sensor clock).
+
+    Interpolation is ordinary temporal resampling between real samples. A value is marked
+    valid only where real samples sit within ``max_gap_ms`` of the frame time; otherwise it
+    is left explicitly missing (NaN) instead of being gap-imputed across long unsupported
+    intervals. Frames outside the sensor recording's time range remain out-of-range (not
+    valid), which is a temporal-range property distinct from measurement support.
+    """
     t_s = sync.video_to_sensor(video.frame_times)
-    valid = (t_s >= sensor.times[0]) & (t_s <= sensor.times[-1])
-    vals = np.empty((len(t_s), sensor.values.shape[1]), dtype=np.float64)
-    for j in range(sensor.values.shape[1]):
-        col = sensor.values[:, j]
-        ok = np.isfinite(col)
-        vals[:, j] = np.interp(t_s, sensor.times[ok], col[ok]) if ok.sum() >= 2 else np.nan
-    idx = np.clip(np.searchsorted(sensor.times, t_s), 1, len(sensor.times) - 1)
-    gap = np.minimum(np.abs(sensor.times[idx] - t_s), np.abs(sensor.times[idx - 1] - t_s)) * 1000.0
-    sync.frame_values, sync.frame_valid, sync.frame_gap_ms = vals, valid, gap
+    in_range = (t_s >= sensor.times[0]) & (t_s <= sensor.times[-1])
+    n_ch = sensor.values.shape[1]
+    vals = np.full((len(t_s), n_ch), np.nan, dtype=np.float64)
+    ch_valid = np.zeros((len(t_s), n_ch), dtype=bool)
+    gap = np.full(len(t_s), np.inf, dtype=np.float64)
     period_ms = 1000.0 / sensor.rate_hz if sensor.rate_hz else 0
     threshold = max_gap_ms if max_gap_ms is not None else max(2.5 * period_ms, 5.0)
-    bad = valid & (gap > threshold)
+    for j in range(n_ch):
+        col = sensor.values[:, j]
+        ok = np.isfinite(col)
+        if ok.sum() < 2:
+            # Not enough real samples to interpolate this channel at all.
+            continue
+        t_ok = sensor.times[ok]
+        col_ok = col[ok]
+        # Interpolate only inside this channel's own valid time range; never extrapolate.
+        in_ch_range = (t_s >= t_ok[0]) & (t_s <= t_ok[-1])
+        sel = np.where(in_ch_range)[0]
+        if len(sel) == 0:
+            continue
+        idx = np.clip(np.searchsorted(t_ok, t_s[sel]), 1, len(t_ok) - 1)
+        gj = np.minimum(
+            np.abs(t_ok[idx] - t_s[sel]), np.abs(t_ok[idx - 1] - t_s[sel])
+        ) * 1000.0
+        supported = gj <= threshold
+        vals[sel[supported], j] = np.interp(t_s[sel[supported]], t_ok, col_ok)
+        gap[sel] = np.minimum(gap[sel], gj)
+        ch_valid[sel[supported], j] = True
+    sync.frame_values = vals
+    sync.frame_valid = in_range
+    sync.frame_channel_valid_mask = ch_valid
+    sync.frame_gap_ms = gap
+    sync.gap_threshold_ms = float(threshold)
+    bad = in_range & (gap > threshold)
     if bad.any():
         sync.warnings.append(
             f"{int(bad.sum())} frames have no sensor sample within {threshold:.1f} ms "
-            f"(worst {gap[valid].max():.1f} ms): sensor dropouts."
+            f"(worst {gap[in_range].max() if in_range.any() else float('nan'):.1f} ms): sensor dropouts."
         )
-    if valid.mean() < 0.9:
-        sync.warnings.append(f"Sensor log covers only {valid.mean()*100:.0f}% of the video; episode will be trimmed.")
+    if in_range.mean() < 0.9:
+        sync.warnings.append(f"Sensor log covers only {in_range.mean()*100:.0f}% of the video; episode will be trimmed.")
     return sync
