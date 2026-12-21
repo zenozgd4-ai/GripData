@@ -105,12 +105,15 @@ def _num_stats(x: np.ndarray) -> dict:
     x = np.asarray(x, dtype=np.float64)
     if x.ndim == 1:
         x = x[:, None]
+    finite = np.isfinite(x)
     return {
         "min": np.nanmin(x, 0).tolist(),
         "max": np.nanmax(x, 0).tolist(),
         "mean": np.nanmean(x, 0).tolist(),
         "std": np.nanstd(x, 0).tolist(),
-        "count": [int(x.shape[0])],
+        # Count valid (non-missing) measurements per channel; missing values stay NaN,
+        # never silently replaced with zero.
+        "count": np.sum(finite, axis=0).tolist(),
     }
 
 

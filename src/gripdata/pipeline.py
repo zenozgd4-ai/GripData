@@ -28,6 +28,7 @@ def run_pipeline(
     time_col: str | None = None,
     time_unit: str | None = None,
     max_offset_s: float = 10.0,
+    max_gap_ms: float | None = None,
     log=print,
 ) -> dict:
     t0 = time.perf_counter()
@@ -46,7 +47,7 @@ def run_pipeline(
         sync = estimate_alignment(vinfo, slog, max_offset_s=max_offset_s)
         if drift_ppm is not None:
             sync.scale, sync.method = 1.0 + drift_ppm * 1e-6, sync.method + "+manual-drift"
-    sync = resample_to_frames(vinfo, slog, sync)
+    sync = resample_to_frames(vinfo, slog, sync, max_gap_ms=max_gap_ms)
     log(f"[3/5] sync: offset {sync.offset_s*1000:.1f} ms, drift {sync.drift_ppm:.0f} ppm, "
         f"confidence {sync.confidence:.2f} ({sync.method})")
     for w in sync.warnings:
@@ -70,6 +71,7 @@ def run_pipeline(
     jp, hp = write_report(report, out)
     tactile = sync.frame_values[first : first + n]
     force = np.nansum(np.clip(tactile, 0, None), axis=1)
+    force = np.where(np.all(np.isnan(tactile), axis=1), np.nan, force)
     raw_t = sync.sensor_to_video(slog.times) - t_first
     T = n / ds["fps"]
     keep = (raw_t >= 0) & (raw_t <= T)
