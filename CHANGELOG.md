@@ -1,5 +1,34 @@
 # Changelog
 
+## v0.2.0 (2026-12-21)
+
+Data-integrity release: missing sensor data is now preserved as explicitly
+missing (NaN) across synchronization, event detection, OQS scoring, and
+LeRobot v3.0 export, instead of being silently interpolated across long gaps
+or converted to zero.
+
+### Fixed
+- Sensor loading: per-channel validity mask; total force is NaN for
+  all-missing rows instead of zero.
+- Synchronization: gap-aware resampling with a maximum gap; no interpolation
+  across long gaps and no extrapolation beyond a channel's valid range.
+- Event detection: missing data never reads as zero force, so all-NaN rows
+  cannot trigger false contact or release events.
+- Quality scoring: raw measurement coverage is reported separately from
+  temporal coverage, with long-gap and repeated-dropout diagnostics and
+  warnings in OQS.
+- LeRobot export: statistics count valid measurements per channel and missing
+  values stay NaN in the exported dataset.
+
+### Added
+- `--max-gap-ms` CLI flag to control the maximum sensor gap that may be
+  interpolated across during synchronization.
+
+### Verified
+- 32 regression tests passing.
+- LeRobot 0.7.1 official reader loads the exported dataset with NaN values
+  preserved round-trip and per-channel valid counts correct.
+
 ## v0.1.1 (2026-12-17)
 
 ### Changed
