@@ -95,8 +95,12 @@ print(res["report"]["score"], res["sync"]["drift_ppm"])
 
 ## Status
 
-v0.1 is an MVP: one episode per run, one camera, CSV sensors. See the roadmap for ROS2 mcap / HDF5
-input, multi-camera, RLDS export, privacy blur, hand-pose extraction and batch mode.
+v0.2.0 is a data-integrity release: missing sensor data is preserved as
+explicitly missing (NaN) across synchronization, event detection, OQS scoring
+and LeRobot export, with gap-aware resampling (`--max-gap-ms`) instead of
+silent interpolation across long gaps. Still one episode per run, one camera,
+CSV sensors. See the roadmap for ROS2 mcap / HDF5 input, multi-camera, RLDS
+export, privacy blur, hand-pose extraction and batch mode.
 
 ## License
 
