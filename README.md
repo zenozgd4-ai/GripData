@@ -61,7 +61,7 @@ If you already know the offset (for example from a hardware trigger), pass `--of
 
 ## Compatibility
 
-Exports are checked by loading them with the official `lerobot` library (v0.7.1, `LeRobotDataset(..., root=...)`), including video decoding.
+CI loads GripData exports with the official `lerobot` library (pinned v0.7.1, `LeRobotDataset(..., root=...)`) in a dedicated `lerobot-compat` job, reads samples back including video decoding, and covers a dataset with deliberately missing (NaN) sensor values. See `tests/test_lerobot_compat.py`; it skips locally when `lerobot` is not installed.
 
 ## Sync accuracy, honestly
 

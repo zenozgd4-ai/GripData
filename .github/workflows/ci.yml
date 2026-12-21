@@ -34,3 +34,23 @@ jobs:
           "$PY" -m pip install dist/*.whl
           cd "$RUNNER_TEMP" && "$PY" -m gripdata.cli demo -o smoke --no-view
           test -f smoke/refined/viewer.html
+
+  lerobot-compat:
+    # Separate job: lerobot pulls torch etc., so keep it out of the fast test matrix.
+    # This loads GripData exports with the official LeRobotDataset reader (pinned),
+    # instead of only checking that the exported files look right.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HF_HUB_OFFLINE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e '.[dev]' 'lerobot[dataset]==0.7.1'
+      - name: Confirm the pinned lerobot is the one installed
+        run: python -c "import importlib.metadata as m; v = m.version('lerobot'); print('lerobot', v); assert v == '0.7.1', v"
+      - run: pytest tests/test_lerobot_compat.py -v
